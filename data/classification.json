@@ -1152,23 +1152,19 @@
    "demand_no": 93,
    "evidence": [
     [
-     "+3",
-     "named in DBT Bharat's central list, so money reaches individuals"
-    ],
-    [
      "+2",
      "benefit words in the name: yojana"
     ]
    ],
-   "in_dbt": true,
+   "in_dbt": false,
    "in_myscheme": true,
    "in_outcome": false,
    "ministry": "M/o Social Justice and Empowerment",
    "name": "Pradhan Mantri Dakshta Aur Kushalta Sampann Hitgrahi (PM DAKSH) Yojana",
    "on_myscheme": true,
-   "score": 5,
+   "score": 2,
    "statement": "stat4b",
-   "verdict": "scheme"
+   "verdict": "budget head"
   },
   {
    "be_cr": 227429.0,
@@ -13550,9 +13546,9 @@
    "verdict": "budget head"
   }
  ],
- "built": "2026-11-04T11:04:35Z",
- "classified_head": 577,
- "classified_scheme": 144,
+ "built": "2026-12-04T07:04:18Z",
+ "classified_head": 578,
+ "classified_scheme": 143,
  "cycle": "2026-27",
  "lines": 721,
  "publish_threshold": 4,
@@ -13564,7 +13560,7 @@
   "has outcome framework": 1,
   "in DBT central list": 3
  },
- "snapshot": "2026-11-03",
+ "snapshot": "2026-12-04",
  "threshold": 3,
  "threshold_sweep": [
   {
@@ -13586,21 +13582,21 @@
    "threshold": 2
   },
   {
-   "f1": 0.496,
-   "precision": 0.41,
-   "recall_floor": 0.628,
+   "f1": 0.489,
+   "precision": 0.406,
+   "recall_floor": 0.617,
    "threshold": 3
   },
   {
-   "f1": 0.451,
-   "precision": 0.494,
-   "recall_floor": 0.415,
+   "f1": 0.442,
+   "precision": 0.487,
+   "recall_floor": 0.404,
    "threshold": 4
   },
   {
-   "f1": 0.468,
-   "precision": 0.578,
-   "recall_floor": 0.394,
+   "f1": 0.459,
+   "precision": 0.571,
+   "recall_floor": 0.383,
    "threshold": 5
   },
   {
@@ -14335,13 +14331,13 @@
  "unlisted_schemes_cr": 232733.75,
  "unlisted_schemes_total": 28,
  "validation": {
-  "false_negative": 35,
+  "false_negative": 36,
   "false_positive": 85,
   "ground_truth": "myScheme membership",
   "note": "Recall is a floor, not a measurement: a line called a scheme that myScheme lacks may be the classifier being right and the portal being incomplete, which is the thing this project documents. Precision is the metric worth reading.",
-  "precision": 0.41,
-  "recall_floor": 0.628,
+  "precision": 0.406,
+  "recall_floor": 0.617,
   "true_negative": 542,
-  "true_positive": 59
+  "true_positive": 58
  }
 }
