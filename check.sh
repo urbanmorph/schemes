@@ -61,6 +61,7 @@ step "MCP server tests (node)"      node --test tests/mcp.test.mjs tests/metrics
 #     with every collector stubbed. It takes a minute, so run it when run.sh or
 #     collect.yml changes rather than on every push. CI (check.yml) runs it on every push.
 step "tools/cag_mirror.py tests"   python3 tests/test_cag_mirror.py
+step "required documents tests"     python3 tests/test_myscheme_documents.py
 step "progress.py self-tests"       python3 progress.py --self-test
 step "checkpoint.sh"                bash tests/checkpoint.sh
 

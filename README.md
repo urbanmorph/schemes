@@ -216,7 +216,7 @@ of them silently produced wrong output first.
 
 | Source | What it gives | Licence |
 |---|---|---|
-| [myScheme](https://www.myscheme.gov.in/) | scheme descriptions, eligibility, benefits | Government of India |
+| [myScheme](https://www.myscheme.gov.in/) | scheme descriptions, eligibility, benefits, documents required | Government of India |
 | [Union Budget](https://www.indiabudget.gov.in/) Statements 4A/4B | per-scheme allocations | Government of India |
 | Union Budget Outcome Budget | output and outcome targets | Government of India |
 | [DBT Bharat](https://dbtbharat.gov.in/) | DBT scheme lists and state counts | Government of India |

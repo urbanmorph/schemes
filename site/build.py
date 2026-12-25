@@ -3584,6 +3584,7 @@ def page_scheme(s, status, enrich=None, entry=None):
         block("Who qualifies", s.get("eligibility_md")),
         block("What you get", s.get("benefits_md")),
         block("Who is excluded", s.get("exclusions_md")),
+        block("Documents required", s.get("documents_md"), limit=None),
     ])
     if about:
         about = ('<div class="sec-note" style="margin-top:26px">myScheme&rsquo;s own '
@@ -3731,7 +3732,7 @@ def page_scheme(s, status, enrich=None, entry=None):
 
 API_FIELDS = ["id", "name", "level", "states", "sector", "ministry", "audience", "beneficiaries",
               "budget_cr", "sources", "on_myscheme", "checks_passed", "checks_total", "gaps",
-              "brief", "url"]
+              "brief", "url", "documents_required"]
 
 
 def export_record(en):
@@ -3750,6 +3751,7 @@ def export_record(en):
         "checks_passed": ck.get("passed"), "checks_total": ck.get("total"),
         "gaps": [c["id"] for c in ck.get("checks") or [] if not c.get("ok")],
         "brief": ck.get("brief") or "",
+        "documents_required": ck.get("documents_md"),
         "url": SITE_BASE + "/" + (en["href"] if en.get("href") else "scheme/" + str(en["slug"])),
     }
 
@@ -3780,7 +3782,8 @@ def api_document(records, checks, status):
             "by_check": summary.get("by_check") or {},
             "about": "id is the slug in the scheme's page URL; budget_cr is the 2026-27 allocation "
                       "in crore where a budget names one; gaps are the documentation checks its "
-                      "myScheme record fails, keys of check_labels.",
+                      "myScheme record fails, keys of check_labels; documents_required is markdown, "
+                      "empty where myScheme lists none and null where there is no list to read.",
         },
         "fields": API_FIELDS,
         "rows": [[x[f] for f in API_FIELDS] for x in records],
@@ -3838,7 +3841,8 @@ be schemes.
 - [All schemes as CSV]({SITE_BASE}/schemes.csv): one row per scheme, with level, state, sector,
   ministry or department, audience, beneficiaries, 2026-27 allocation (crore), sources, whether
   myScheme lists it, documentation checks passed, and its page.
-- [The same as JSON]({SITE_BASE}/api/schemes.json): rows as arrays under `fields`, with the
+- [The same as JSON]({SITE_BASE}/api/schemes.json): rows as arrays under `fields`, plus the
+  documents an applicant needs (`documents_required`, markdown, from myScheme), with the
   release code, the documentation check labels and how many records fail each.
 - MCP server (read-only, streamable HTTP, no key): {SITE_BASE}/mcp
   Tools: `find_schemes` (by text, state, ministry, sector, beneficiary, level, on_myscheme),
@@ -4307,6 +4311,19 @@ def selftest():
         ok = got == want
         bad += not ok
         print(f"  {'ok  ' if ok else 'FAIL'} {label}" + ("" if ok else f"\n        want {want!r}\n        got  {got!r}"))
+
+    rec = {"slug": "a", "name": "A", "short": "", "checks": [], "passed": 0, "total": 0}
+    page = page_scheme(dict(rec, documents_md="1. Aadhaar Card.\n1. Land papers."), {})
+    check("a scheme page lists the documents required",
+          "<h2>Documents required</h2>" in page and "<li>Land papers.</li>" in page, True)
+    check("a long list is not cut short",
+          "<li>last</li>" in page_scheme(dict(rec, documents_md="1. form\n" * 2000 + "1. last"), {}), True)
+    check("a scheme with no list has no such section",
+          "Documents required" in page_scheme(dict(rec, documents_md=""), {}), False)
+    en = {"slug": "a", "name": "A", "detail": {}, "checks": dict(rec, documents_md="1. PAN")}
+    check("the JSON carries the documents", export_record(en)["documents_required"], "1. PAN")
+    check("...and null where no list was read",
+          export_record({"slug": "b", "name": "B", "detail": {}})["documents_required"], None)
     llms = " ".join(llms_txt(1, {}).split())
     check("llms.txt asks for a User-Agent and says it is not stored",
           "Please send a `User-Agent` that names your app (for example `my-app/1.0`). We don't store "

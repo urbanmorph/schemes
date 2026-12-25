@@ -241,6 +241,24 @@ if [ "$SKIP_COLLECT" = "0" ]; then
   done
 fi
 
+# Required documents, one request per scheme from the same host as myScheme, so it costs about
+# as long again (some 90 minutes). Last, because it is the one that resumes: whatever time is
+# left it uses, and tomorrow's attempt continues it. Before the CAG walk, which cannot
+# resume, it would starve that walk every month. Until it finishes, parse/explode.py goes on
+# reading the last finished set.
+if [ "$SKIP_COLLECT" = "0" ] && [ "${#LIMIT[@]}" -eq 0 ]; then
+  say "collect · myScheme required documents"
+  if python3 progress.py finished myscheme_documents "$DATE"; then
+    echo "  every document list for $DATE is archived, skipping"
+  elif ! python3 progress.py finished myscheme "$DATE"; then
+    echo "  the scheme records for $DATE are not finished, and the ids come from them: waiting"
+  else
+    budgeted "collect/myscheme_documents" 150 \
+      python3 collect/myscheme_documents.py --date "$DATE" --pace "$PACE"
+    unfinished myscheme_documents "$DATE" "collect/myscheme_documents"
+  fi
+fi
+
 # Non-fatal: an INCOMPLETE snapshot must still be recorded and still update status.json,
 # so the failure is visible rather than aborting the run and leaving stale status behind.
 say "verify"

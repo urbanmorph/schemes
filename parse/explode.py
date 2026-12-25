@@ -21,13 +21,17 @@ are sorted and the JSON is indented so those diffs are line-wise and readable.
 
 import argparse
 import gzip
+import html
 import json
 import os
+import re
 import shutil
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "collect"))
+_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [os.path.join(_REPO, "collect"), _REPO]
 from common import ROOT, read_json, write_json, today  # noqa: E402
+from progress import finished  # noqa: E402
 
 SAFE = set("abcdefghijklmnopqrstuvwxyz0123456789-_")
 
@@ -50,6 +54,98 @@ def record_of(body):
                     return only
             return data
     return body
+
+
+def _inline(nodes):
+    out = ""
+    for x in nodes or []:
+        t = x.get("text") or _inline(x.get("children"))
+        out += f"[{t}]({x['link']})" if x.get("link") and t.strip() else t
+    return out
+
+
+def _blocks(nodes, bullet="- "):
+    """myScheme's rich-text tree as markdown lines, nested lists flattened to one level.
+
+    Text and links run together into a line; any other node starts a new one. Alignment
+    wrappers nest to any depth around paragraphs, lists and single items, so they are
+    walked through rather than read as text.
+    """
+    lines, run = [], []
+
+    def flush():
+        text = _inline(run).strip()
+        if text:
+            lines.append(text)
+        run.clear()
+
+    for x in nodes or []:
+        if "children" not in x or x.get("type") == "link":
+            run.append(x)
+            continue
+        flush()
+        kind, kids = x.get("type"), x["children"]
+        if kind == "table_row":
+            cells = [" ".join(_blocks([c])) for c in kids or []]
+            if any(cells):
+                lines.append(" | ".join(cells))
+        elif kind == "list_item":
+            item = _blocks(kids)
+            if item and not item[0].startswith(("- ", "1. ")):
+                item[0] = bullet + item[0]
+            lines += item
+        else:
+            lines += _blocks(kids, {"ol_list": "1. ", "ul_list": "- "}.get(kind, bullet))
+    flush()
+    return lines
+
+
+def _has_table(nodes):
+    return any(x.get("type") == "table" or _has_table(x.get("children")) for x in nodes or [])
+
+
+def documents_md(en):
+    """The documents an applicant needs, as markdown; "" where myScheme lists none.
+
+    myScheme holds the list twice, as markdown and as a rich-text tree, and leaves the
+    markdown blank on some records whose tree is filled (6 of 120 sampled, December 2026).
+    Reading the markdown alone would have published those as listing nothing. The markdown
+    also runs the cells of a table together (himcare), so a table is read from the tree.
+    """
+    en = en or {}
+    tree = en.get("documents_required")
+    if _has_table(tree):
+        return "\n".join(_blocks(tree))
+    t = en.get("documentsRequired_md") or ""
+    for _ in range(64):         # escaped a varying number of times: see md() in site/build.py
+        u = html.unescape(t)
+        if u == t:
+            break
+        t = u
+    t = re.sub(r"<br\s*/?>", "\n", t, flags=re.I).replace("\u00a0", " ")
+    t = re.sub(r"\n\s*\n+", "\n\n", t).strip()
+    return t or "\n".join(_blocks(tree))
+
+
+def documents(date, root=ROOT):
+    """(snapshot, {slug: markdown}) from the newest finished documents archive up to DATE.
+
+    Collected after the scheme records and on their own clock, so a month can be published
+    while its documents are still arriving. Until they finish, the last finished set stands:
+    a partial one would read as schemes that list nothing.
+    """
+    base = os.path.join(root, "archive", "myscheme_documents")
+    have = sorted(os.listdir(base), reverse=True) if os.path.isdir(base) else []
+    for d in have:
+        if d <= date and finished("myscheme_documents", d, root):
+            out = {}
+            with gzip.open(os.path.join(base, d, "documents.ndjson.gz"), "rb") as fh:
+                for line in fh:
+                    row = json.loads(line)
+                    data = row["body"].get("data")
+                    out[row["slug"]] = documents_md(data.get("en") if isinstance(data, dict) else None)
+            return d, out
+    return None, {}
 
 
 def explode(date):
@@ -109,6 +205,9 @@ def explode(date):
         shutil.rmtree(out_dir)
     os.makedirs(out_dir, exist_ok=True)
 
+    docs_date, docs = documents(date)
+    print(f"  required documents: {len(docs)} schemes, from {docs_date or 'no finished archive'}")
+
     n, skipped, written = 0, 0, {}
     details = os.path.join(src, "details.ndjson.gz")
     with gzip.open(details, "rb") as fh:
@@ -133,6 +232,9 @@ def explode(date):
                                 ("beneficiaryState", "schemeCategory", "tags",
                                  "schemeFor", "level", "nodalMinistryName")
                                 if k in lf}
+            # Absent when nobody has asked yet, and an empty md when myScheme lists none.
+            if row["slug"] in docs:
+                rec["_documents"] = {"snapshot": docs_date, "md": docs[row["slug"]]}
             # Two slugs can make one file name ("a.b" and "a-b"), and the second would
             # overwrite the first while both were counted.
             fname = safe_name(row["slug"])
