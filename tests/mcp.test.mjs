@@ -16,16 +16,17 @@ const DATA = {
     by_check: { end_date_recorded: { fail: 2, pass: 1, fail_pct: 66.7 }, benefit_quantified: { fail: 1, pass: 2, fail_pct: 33.3 } },
   },
   fields: ["id", "name", "level", "states", "sector", "ministry", "audience", "beneficiaries",
-    "budget_cr", "sources", "on_myscheme", "checks_passed", "checks_total", "gaps", "brief", "url"],
+    "budget_cr", "sources", "on_myscheme", "checks_passed", "checks_total", "gaps", "brief", "url", "documents_required"],
   rows: [
     ["pm-kisan", "Pradhan Mantri Kisan Samman Nidhi", "Central", [], "Agriculture", "Ministry of Agriculture",
       "person", ["Farmer"], 63500, ["budget", "myscheme"], true, 8, 9, ["end_date_recorded"],
-      "Income support of Rs 6,000 a year to farmer families.", "https://india-schemes.pages.dev/scheme/pm-kisan"],
+      "Income support of Rs 6,000 a year to farmer families.", "https://india-schemes.pages.dev/scheme/pm-kisan",
+      "1. Aadhaar Card.\n1. Landholding papers."],
     ["gruha-jyothi", "Gruha Jyothi", "State/ UT", ["Karnataka"], "Utility & Sanitation", "Energy Department",
       "person", ["Family"], null, ["myscheme"], true, 6, 9, ["end_date_recorded", "benefit_quantified"],
-      "Free electricity up to 200 units for households.", "https://india-schemes.pages.dev/scheme/gruha-jyothi"],
+      "Free electricity up to 200 units for households.", "https://india-schemes.pages.dev/scheme/gruha-jyothi", ""],
     ["karnataka-anna-bhagya-123", "Anna Bhagya", "", ["Karnataka"], "", "Food Department",
-      "", [], 8079.5, ["karnataka"], false, null, null, [], "", "https://india-schemes.pages.dev/scheme/karnataka-anna-bhagya-123"],
+      "", [], 8079.5, ["karnataka"], false, null, null, [], "", "https://india-schemes.pages.dev/scheme/karnataka-anna-bhagya-123", null],
   ],
 };
 
@@ -101,6 +102,13 @@ test("get_scheme returns one scheme with its gaps named in words", () => {
   assert.equal(r.scheme.name, "Gruha Jyothi");
   assert.deepEqual(r.scheme.gaps, ["End date published here", "Benefit amount published here"]);
   assert.match(r.scheme.brief, /200 units/);
+});
+
+test("get_scheme carries the documents an applicant needs, and null where no list was read", () => {
+  assert.match(call("get_scheme", { id: "pm-kisan" }).scheme.documents_required, /Landholding papers/);
+  assert.equal(call("get_scheme", { id: "gruha-jyothi" }).scheme.documents_required, "");
+  assert.equal(call("get_scheme", { id: "karnataka-anna-bhagya-123" }).scheme.documents_required, null);
+  assert.match(TOOLS.find((t) => t.name === "get_scheme").description, /documents_required/);
 });
 
 test("get_scheme on an unknown id is a tool error, not a crash", () => {

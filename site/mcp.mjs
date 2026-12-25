@@ -47,7 +47,8 @@ const TOOLS = [
     description:
       "One scheme by its id (the slug in its page URL, e.g. pm-kisan): where it applies, who runs it, " +
       "who it is for, its 2026-27 allocation where a budget names one, which sources list it, and " +
-      "which documentation checks its myScheme record fails.",
+      "which documentation checks its myScheme record fails. documents_required is what myScheme says " +
+      "an applicant needs, as markdown: empty where it lists none, null where there is no list to read.",
     inputSchema: { type: "object", properties: { id: str }, required: ["id"] },
   },
   {

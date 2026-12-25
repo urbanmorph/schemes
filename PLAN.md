@@ -55,6 +55,10 @@ what makes a correction traceable to the fetch that produced it.
 The citizen-facing portal, and the only source written for citizens rather than accountants.
 Its API key is public by construction, read from the JS bundle served to every visitor.
 
+The documents an applicant needs come from a second address, one request per scheme, so
+`collect/myscheme_documents.py` archives them on their own in `archive/myscheme_documents/`,
+from December 2026. A month whose documents are unfinished publishes the last finished set.
+
 ### §3.2 DBT Bharat
 Per-state scheme counts and the central DBT list. It publishes a **count** per state and no
 state scheme list, which is why a state's DBT figure can be compared and not itemised.

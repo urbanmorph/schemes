@@ -51,6 +51,16 @@ while have < NEED:
     time.sleep(1); open(f, "a").write("rec\n"); have += 1; man(False)
 man(True)
 EOF
+# Required documents: the same shape, resuming from its own file.
+cat > collect/myscheme_documents.py <<'EOF'
+import argparse, json, os, time
+ap = argparse.ArgumentParser(); ap.add_argument("--date"); ap.add_argument("--pace")
+a = ap.parse_args(); d = f"archive/myscheme_documents/{a.date}"; os.makedirs(d, exist_ok=True)
+f = f"{d}/documents"; have = sum(1 for _ in open(f)) if os.path.exists(f) else 0
+while have < 4:
+    time.sleep(float(os.environ.get("DOC_SECS", "0"))); open(f, "a").write("rec\n"); have += 1
+    json.dump({"finished": "x" if have == 4 else None, "expected": 4, "written": have}, open(f"{d}/_manifest.json", "w"))
+EOF
 cat > collect/dbt.py <<'EOF'
 import argparse, json, os
 ap = argparse.ArgumentParser(); ap.add_argument("--date"); a = ap.parse_args()
@@ -66,7 +76,7 @@ json.dump({"complete": True}, open(f"{d}/_manifest.json", "w"))
 EOF
 # Annual sources: mark themselves held for the cycle, as the real manifests do.
 for f in collect/*.py; do
-  case "$f" in collect/myscheme.py|collect/dbt.py|collect/cag.py|collect/common.py) continue ;; esac
+  case "$f" in collect/myscheme.py|collect/myscheme_documents.py|collect/dbt.py|collect/cag.py|collect/common.py) continue ;; esac
   st=$(basename "$f" .py)
   cat > "$f" <<EOF
 import argparse, json, os
@@ -83,7 +93,7 @@ done
 parsed() { [ -f "$SP/parsed.log" ] && wc -l < "$SP/parsed.log" | tr -d ' ' || echo 0; }
 # Start the month from nothing, whatever this checkout already holds for it.
 M=$(date -u +%Y-%m)
-rm -rf archive/myscheme/"$M"-* archive/dbt/"$M"-* archive/cag/"$M"-* run.json data/*/inputs.json
+rm -rf archive/myscheme/"$M"-* archive/myscheme_documents/"$M"-* archive/dbt/"$M"-* archive/cag/"$M"-* run.json data/*/inputs.json
 
 # Every file under archive/ plus run.json, with its modification time: a run that writes
 # anything at all changes this.
@@ -104,6 +114,7 @@ want "myScheme was stopped, not failed" "$(grep -c 'STOPPED.*collect/myscheme' "
 got=$(wc -l < "archive/myscheme/$DAY1/details" | tr -d ' ')
 want "what it fetched stays on disk" "$([ "$got" -ge 3 ] && [ "$got" -lt 6 ] && echo yes || echo "no ($got)")" yes
 want "sources it had no time for are deferred" "$(grep -c 'DEFERRED' "$SP/e2e-1.log" | awk '{print ($1>0)?"yes":"no"}')" yes
+want "documents wait for the scheme records" "$([ -d archive/myscheme_documents/"$DAY1" ] && echo started || echo waiting)" waiting
 want "run.json says not ok" "$(python3 -c "import json;print(json.load(open('run.json'))['ok'])")" False
 want "every state is parsed the first time" "$(parsed)" 16
 rm -f "$SP/parsed.log"
@@ -122,6 +133,7 @@ NEED=6 RESERVE_MIN=2 ./run.sh --resume-month --if-needed --deadline-min 60 > "$S
 want "finished myScheme is skipped" "$(grep -c 'every detail for .* is archived, skipping' "$SP/e2e-3.log")" 1
 want "finished DBT is skipped" "$(grep -c 'DBT for .* is archived, skipping' "$SP/e2e-3.log")" 1
 want "a clean run exits 0" "$rc" 0
+want "every document list is archived" "$(wc -l < "archive/myscheme_documents/$DAY1/documents" | tr -d ' ')" 4
 want "a changed archive re-parses that state alone" "$(cat "$SP/parsed.log" 2>/dev/null)" delhi
 want "run.json says ok" "$(python3 -c "import json;print(json.load(open('run.json'))['ok'])")" True
 

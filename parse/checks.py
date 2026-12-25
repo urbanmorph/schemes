@@ -215,6 +215,9 @@ def check_scheme(rec):
         "benefits_md": benefits,
         "eligibility_md": eligibility,
         "exclusions_md": _md(content.get("exclusions_md")),
+        # From its own address, merged by explode.py. None: not collected; "": none listed.
+        # Not one of the nine checks, whose monthly series would jump if a tenth joined.
+        "documents_md": (rec.get("_documents") or {}).get("md"),
         "beneficiaries": [(t.get("label") if isinstance(t, dict) else t)
                           for t in (basic.get("targetBeneficiaries") or [])
                           if (t.get("label") if isinstance(t, dict) else t)],
