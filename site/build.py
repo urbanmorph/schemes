@@ -3584,7 +3584,7 @@ def page_scheme(s, status, enrich=None, entry=None):
         block("Who qualifies", s.get("eligibility_md")),
         block("What you get", s.get("benefits_md")),
         block("Who is excluded", s.get("exclusions_md")),
-        block("Documents required", s.get("documents_md")),
+        block("Documents required", s.get("documents_md"), limit=None),
     ])
     if about:
         about = ('<div class="sec-note" style="margin-top:26px">myScheme&rsquo;s own '
@@ -4316,6 +4316,8 @@ def selftest():
     page = page_scheme(dict(rec, documents_md="1. Aadhaar Card.\n1. Land papers."), {})
     check("a scheme page lists the documents required",
           "<h2>Documents required</h2>" in page and "<li>Land papers.</li>" in page, True)
+    check("a long list is not cut short",
+          "<li>last</li>" in page_scheme(dict(rec, documents_md="1. form\n" * 2000 + "1. last"), {}), True)
     check("a scheme with no list has no such section",
           "Documents required" in page_scheme(dict(rec, documents_md=""), {}), False)
     en = {"slug": "a", "name": "A", "detail": {}, "checks": dict(rec, documents_md="1. PAN")}
