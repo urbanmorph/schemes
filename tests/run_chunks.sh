@@ -59,7 +59,7 @@ a = ap.parse_args(); d = f"archive/myscheme_documents/{a.date}"; os.makedirs(d, 
 f = f"{d}/documents"; have = sum(1 for _ in open(f)) if os.path.exists(f) else 0
 while have < 4:
     time.sleep(float(os.environ.get("DOC_SECS", "0"))); open(f, "a").write("rec\n"); have += 1
-    json.dump({"finished": "x" if have == 4 else None, "expected": 4, "written": have}, open(f"{d}/_manifest.json", "w"))
+    json.dump({"finished": "x" if have == 4 else None, "complete": have == 4}, open(f"{d}/_manifest.json", "w"))
 EOF
 cat > collect/dbt.py <<'EOF'
 import argparse, json, os
@@ -127,6 +127,15 @@ want "a stopped CAG walk is discarded" "$([ -d "archive/cag/$DAY1" ] && echo kep
 want "still exits 75 while CAG is unfinished" "$rc" 75
 want "no state is parsed again when nothing it reads changed" "$(parsed)" 0
 echo "new book" > archive/delhi/new-book.pdf
+
+echo "-- attempt 2b: the documents run out of time"
+NEED=6 DOC_SECS=2 RESERVE_MIN=2 ./run.sh --resume-month --if-needed --deadline-min 7 > "$SP/e2e-2b.log" 2>&1; rc=$?
+want "documents were stopped, not failed" "$(grep -c 'STOPPED.*collect/myscheme_documents' "$SP/e2e-2b.log")" 1
+want "a run with documents unfinished exits 75" "$rc" 75
+got=$(wc -l < "archive/myscheme_documents/$DAY1/documents" | tr -d ' ')
+want "the lists it fetched stay on disk" "$([ "$got" -ge 1 ] && [ "$got" -lt 4 ] && echo yes || echo "no ($got)")" yes
+rm -f "$SP/parsed.log"
+echo "another new book" > archive/delhi/new-book-2.pdf
 
 echo "-- attempt 3: everything left fits"
 NEED=6 RESERVE_MIN=2 ./run.sh --resume-month --if-needed --deadline-min 60 > "$SP/e2e-3.log" 2>&1; rc=$?

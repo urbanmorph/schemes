@@ -74,7 +74,7 @@ def finished(source, date, root=ROOT):
                     and m.get("pages_written") == m.get("pages_expected"))
     if source == "myscheme_documents":
         m = _read(os.path.join(root, "archive", "myscheme_documents", date, "_manifest.json")) or {}
-        return bool(m.get("finished") and m.get("expected") and m.get("written") == m.get("expected"))
+        return m.get("complete") is True
     if source == "dbt":
         # Written only at the end, so its presence is a finished walk; errors mean re-walk.
         m = _read(os.path.join(root, "archive", "dbt", date, "_manifest.json"))

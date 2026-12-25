@@ -4,6 +4,7 @@ Plain asserts and a temporary directory, like the other tests here. Nothing fetc
 collector is handed a stub in place of the network.
 """
 import gzip
+import io
 import json
 import os
 import sys
@@ -40,6 +41,8 @@ class Net:
         a = self.answers.get(_id, 200)
         if a == "die":
             raise KeyboardInterrupt
+        if isinstance(a, bytes):
+            return Fetched(url, 200, a, 0.0, 1)
         body = json.dumps({"data": {"en": {"documentsRequired_md": f"1. {_id}"}}}).encode()
         return Fetched(url, a, body if a == 200 else b'{"message":"no"}', 0.0, 1)
 
@@ -118,6 +121,66 @@ def test_a_source_that_is_down_is_left_alone():
         assert not progress.finished("myscheme_documents", DATE, t)
 
 
+def test_one_scheme_that_always_fails_does_not_withhold_the_rest():
+    with tempfile.TemporaryDirectory() as t:
+        put_details(t, [(f"s{i}", f"id{i}") for i in range(200)])
+        man = run(t, Net({"id7": 400}))
+        assert man["complete"] and [e["slug"] for e in man["errors"]] == ["s7"]
+        when, docs = explode.documents(DATE, t)
+        assert when == DATE and len(docs) == 199 and "s7" not in docs
+
+
+def test_too_many_failures_is_not_complete():
+    with tempfile.TemporaryDirectory() as t:
+        put_details(t, [(f"s{i}", f"id{i}") for i in range(200)])
+        assert not run(t, Net({f"id{i}": 400 for i in (7, 50, 90)}))["complete"]
+
+
+def test_a_200_with_no_record_in_it_is_a_failure():
+    for body in (b'{"data": null, "message": "Internal error"}', b"null", b"[]", b'{"data": {"en": null}}'):
+        with tempfile.TemporaryDirectory() as t:
+            put_details(t, [("a", "ida")])
+            man = run(t, Net({"ida": body}))
+            assert man["error_count"] == 1 and archived(t) == [] and not man["complete"], body
+
+
+def test_a_whole_file_with_no_gzip_ending_is_repaired_before_it_counts():
+    with tempfile.TemporaryDirectory() as t:
+        put_details(t, [("a", "ida"), ("b", "idb")])
+        d = os.path.join(t, md.ARCHIVE, DATE)
+        os.makedirs(d)
+        raw = io.BytesIO()
+        gz = gzip.GzipFile(fileobj=raw, mode="wb")
+        for s in "ab":
+            gz.write(json.dumps({"slug": s, "status": 200, "body": {"data": {"en": {}}}}).encode() + b"\n")
+        gz.flush()
+        with open(os.path.join(d, "documents.ndjson.gz"), "wb") as fh:
+            fh.write(raw.getvalue())
+        net = Net()
+        assert run(t, net)["complete"] and net.asked == []
+        assert explode.documents(DATE, t) == (DATE, {"a": "", "b": ""})
+
+
+def test_a_kill_during_the_repair_loses_nothing():
+    with tempfile.TemporaryDirectory() as t:
+        put_details(t, [("a", "ida"), ("b", "idb")])
+        run(t, Net({"idb": 500}))
+        path = os.path.join(t, md.ARCHIVE, DATE, "documents.ndjson.gz")
+        before, real = open(path, "rb").read(), os.replace
+
+        def killed(*_):
+            raise KeyboardInterrupt
+        os.replace = killed
+        try:
+            run(t, Net())
+            raise AssertionError("the repair should go through os.replace")
+        except KeyboardInterrupt:
+            pass
+        finally:
+            os.replace = real
+        assert open(path, "rb").read() == before
+
+
 # ---------------------------------------------------------------- parse/explode.py
 
 def li(text):
@@ -145,6 +208,27 @@ def test_the_structured_list_is_read_where_the_markdown_is_blank():
         "- See [the form](https://x.gov.in/f)\n- Any one:\n- PAN")
 
 
+def para(text):
+    return {"type": "paragraph", "children": [{"text": text}]}
+
+
+def test_alignment_wrappers_keep_items_apart_and_in_order():
+    wrap = lambda *kids: {"type": "align_justify", "children": list(kids)}  # noqa: E731
+    en = {"documents_required": [
+        wrap(para("Aadhaar Card."), para("Ration Card.")),
+        wrap(wrap({"type": "ol_list", "children": [li("PAN."), wrap(li("Photo."))]}), para("Then:")),
+        wrap(li("Bank passbook."))]}
+    assert explode.documents_md(en).split("\n") == [
+        "Aadhaar Card.", "Ration Card.", "1. PAN.", "1. Photo.", "Then:", "- Bank passbook."]
+
+
+def test_table_cells_stay_apart():
+    cell = lambda t: {"type": "table_cell", "children": [{"text": t}]}  # noqa: E731
+    en = {"documents_required": [{"type": "table", "children": [
+        {"type": "table_row", "children": [cell("Student"), cell("Marksheet")]}]}]}
+    assert explode.documents_md(en) == "Student | Marksheet"
+
+
 def test_nothing_listed_is_empty():
     assert explode.documents_md({}) == "" and explode.documents_md(None) == ""
     assert explode.documents_md({"documentsRequired_md": "<br>\n&nbsp;"}) == ""
@@ -157,7 +241,7 @@ def test_an_unfinished_month_reads_the_last_finished_one():
         later = os.path.join(t, md.ARCHIVE, "2027-01-03")
         os.makedirs(later)
         with open(os.path.join(later, "_manifest.json"), "w") as fh:
-            json.dump({"finished": None, "expected": 2, "written": 1}, fh)
+            json.dump({"finished": None, "complete": False, "expected": 2, "written": 1}, fh)
         when, docs = explode.documents("2027-01-03", t)
         assert when == DATE and docs == {"a": "1. ida", "b": "1. idb"}
         assert explode.documents("2026-11-03", t) == (None, {}), "never a later month's"

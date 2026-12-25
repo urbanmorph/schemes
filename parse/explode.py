@@ -64,19 +64,39 @@ def _inline(nodes):
     return out
 
 
-def _blocks(nodes, bullet=""):
-    """myScheme's rich-text tree as markdown lines, nested lists flattened to one level."""
-    lines = []
-    for x in nodes or []:
-        kids = x.get("children") or []
-        if x.get("type") in ("ol_list", "ul_list"):
-            lines += _blocks(kids, "1. " if x["type"] == "ol_list" else "- ")
-            continue
-        nested = [k for k in kids if k.get("type") in ("ol_list", "ul_list")]
-        text = _inline([k for k in kids if k not in nested]).strip()
+def _blocks(nodes, bullet="- "):
+    """myScheme's rich-text tree as markdown lines, nested lists flattened to one level.
+
+    Text and links run together into a line; any other node starts a new one. Alignment
+    wrappers nest to any depth around paragraphs, lists and single items, so they are
+    walked through rather than read as text.
+    """
+    lines, run = [], []
+
+    def flush():
+        text = _inline(run).strip()
         if text:
-            lines.append((bullet if x.get("type") == "list_item" else "") + text)
-        lines += _blocks(nested)
+            lines.append(text)
+        run.clear()
+
+    for x in nodes or []:
+        if "children" not in x or x.get("type") == "link":
+            run.append(x)
+            continue
+        flush()
+        kind, kids = x.get("type"), x["children"]
+        if kind == "table_row":
+            cells = [" ".join(_blocks([c])) for c in kids or []]
+            if any(cells):
+                lines.append(" | ".join(cells))
+        elif kind == "list_item":
+            item = _blocks(kids)
+            if item and not item[0].startswith(("- ", "1. ")):
+                item[0] = bullet + item[0]
+            lines += item
+        else:
+            lines += _blocks(kids, {"ol_list": "1. ", "ul_list": "- "}.get(kind, bullet))
+    flush()
     return lines
 
 
