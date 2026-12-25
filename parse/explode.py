@@ -100,14 +100,22 @@ def _blocks(nodes, bullet="- "):
     return lines
 
 
+def _has_table(nodes):
+    return any(x.get("type") == "table" or _has_table(x.get("children")) for x in nodes or [])
+
+
 def documents_md(en):
     """The documents an applicant needs, as markdown; "" where myScheme lists none.
 
     myScheme holds the list twice, as markdown and as a rich-text tree, and leaves the
     markdown blank on some records whose tree is filled (6 of 120 sampled, December 2026).
-    Reading the markdown alone would have published those as listing nothing.
+    Reading the markdown alone would have published those as listing nothing. The markdown
+    also runs the cells of a table together (himcare), so a table is read from the tree.
     """
     en = en or {}
+    tree = en.get("documents_required")
+    if _has_table(tree):
+        return "\n".join(_blocks(tree))
     t = en.get("documentsRequired_md") or ""
     for _ in range(64):         # escaped a varying number of times: see md() in site/build.py
         u = html.unescape(t)
@@ -116,7 +124,7 @@ def documents_md(en):
         t = u
     t = re.sub(r"<br\s*/?>", "\n", t, flags=re.I).replace("\u00a0", " ")
     t = re.sub(r"\n\s*\n+", "\n\n", t).strip()
-    return t or "\n".join(_blocks(en.get("documents_required")))
+    return t or "\n".join(_blocks(tree))
 
 
 def documents(date, root=ROOT):

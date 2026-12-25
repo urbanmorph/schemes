@@ -222,6 +222,15 @@ def test_alignment_wrappers_keep_items_apart_and_in_order():
         "Aadhaar Card.", "Ration Card.", "1. PAN.", "1. Photo.", "Then:", "- Bank passbook."]
 
 
+def test_a_table_is_read_from_the_tree_even_when_there_is_markdown():
+    # himcare: the markdown runs every cell of its table into one line.
+    cell = lambda t: {"type": "table_cell", "children": [{"text": t}]}  # noqa: E731
+    en = {"documentsRequired_md": "**Category****Documents**BPLCopy of BPL certificate",
+          "documents_required": [{"type": "align_left", "children": [{"type": "table", "children": [
+              {"type": "table_row", "children": [cell("BPL"), cell("Copy of BPL certificate")]}]}]}]}
+    assert explode.documents_md(en) == "BPL | Copy of BPL certificate"
+
+
 def test_table_cells_stay_apart():
     cell = lambda t: {"type": "table_cell", "children": [{"text": t}]}  # noqa: E731
     en = {"documents_required": [{"type": "table", "children": [
